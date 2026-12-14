@@ -2763,7 +2763,9 @@ test('Stage 5 change details keep the hover card when a click moves focus to ano
 test('Stage 5 change details continue the draw-in when a resize redraws mid-reveal', async ({ page }) => {
   await _mockFlowSummary(page);
   await page.setViewportSize({ width: 1280, height: 900 });
-  // A fake clock makes the reveal progress depend only on the time this test advances.
+  // Install the fake clock before navigation so the application receives the mocked timer APIs.
+  // Installation alone still lets time advance normally, so pause it after the page has loaded and
+  // before opening the chart. From that point, reveal progress depends only on runFor calls below.
   await page.clock.install();
   const reveal = () => page.evaluate(() => ({
     clip: Number(document.querySelector('#changeFlowReveal rect').getAttribute('width')),
@@ -2774,6 +2776,10 @@ test('Stage 5 change details continue the draw-in when a resize redraws mid-reve
   // Given: the chart was opened and 270 ms have passed: 150 ms of the 850 ms draw-in after its
   // 120 ms delay, which is about 18% of the time and, with the ease-out, about 44% of the distance
   await page.goto(`/stage-5?file_id=${_FLOW_FILE_ID}`);
+  const loadedAt = await page.evaluate(() => Date.now());
+  // pauseAt only moves forward; leave a margin so the clock cannot pass the target while this
+  // command crosses the Playwright boundary on a busy runner.
+  await page.clock.pauseAt(loadedAt + 1000);
   const toggle = page.getByRole('button', { name: /Change details/ });
   await expect(toggle).toHaveAttribute('aria-expanded', 'false');
   await toggle.click();
