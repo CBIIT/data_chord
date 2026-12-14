@@ -1,9 +1,13 @@
 resource "aws_security_group" "internal_alb" {
   count = local.internal_https_active ? 1 : 0
 
-  name        = "${local.name_prefix}-internal-alb"
+  name_prefix = "${local.name_prefix}-internal-alb-"
   description = "Internal HTTPS access to DataChord dev"
   vpc_id      = var.vpc_id
+
+  lifecycle {
+    create_before_destroy = true
+  }
 
   dynamic "ingress" {
     for_each = var.ingress_cidr_blocks

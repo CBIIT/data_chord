@@ -12,6 +12,7 @@ NODE_SETUP_ACTION = ROOT / ".github" / "actions" / "setup-node-project" / "actio
 DOCKERFILE = ROOT / "Dockerfile"
 MACIE_ACCOUNT = ROOT / "infra" / "cloud-one" / "sensitive-data.tf"
 DATA_PLANE = ROOT / "infra" / "modules" / "data-plane" / "main.tf"
+INTERNAL_DEV_ENTRYPOINT = ROOT / "infra" / "cloud-one" / "internal-dev-entrypoint.tf"
 
 
 def test_release_uses_read_only_plan_and_selected_environment_approval() -> None:
@@ -245,3 +246,16 @@ def test_macie_scans_each_workflow_bucket_without_granting_the_application_acces
     assert "buckets    = [aws_s3_bucket.workflow.bucket]" in data_plane
     assert "create_before_destroy = true" in data_plane
     assert "macie2:" not in data_plane[data_plane.index("locals {") :]
+
+
+def test_internal_alb_security_group_can_be_replaced_without_deadlocking_the_alb() -> None:
+    entrypoint = INTERNAL_DEV_ENTRYPOINT.read_text(encoding="utf-8")
+
+    security_group = entrypoint[
+        entrypoint.index('resource "aws_security_group" "internal_alb"') : entrypoint.index(
+            'resource "aws_lb" "internal_dev"'
+        )
+    ]
+    assert 'name_prefix = "${local.name_prefix}-internal-alb-"' in security_group
+    assert "create_before_destroy = true" in security_group
+    assert '\n  name        = "${local.name_prefix}-internal-alb"' not in security_group
