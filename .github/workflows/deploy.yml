@@ -220,6 +220,19 @@ jobs:
           python3 infra/scripts/cloud_one_environment.py verify-subnets \
             "${config}" cbiit "${stage}" /tmp/data-chord-subnets.json
 
+      - name: Verify the HTTPS certificate contract
+        run: |
+          set -euo pipefail
+          stage="${{ needs.preflight.outputs.stage }}"
+          config="environments/cbiit/${stage}.json"
+          if certificate_arn="$(python3 infra/scripts/cloud_one_environment.py get \
+            "${config}" cbiit "${stage}" certificate_arn 2>/dev/null)"; then
+            aws acm describe-certificate --certificate-arn "${certificate_arn}" \
+              --output json > /tmp/data-chord-certificate.json
+            python3 infra/scripts/cloud_one_environment.py verify-certificate \
+              "${config}" cbiit "${stage}" /tmp/data-chord-certificate.json
+          fi
+
       - name: Create exact runtime plan
         id: plan
         run: |
@@ -373,7 +386,7 @@ jobs:
       - name: Write deployment summary
         if: always()
         run: |
-          preview_url="$(tofu -chdir=infra/cloud-one output -raw internal_dev_preview_url 2>/dev/null || true)"
+          https_url="$(tofu -chdir=infra/cloud-one output -raw internal_dev_https_url 2>/dev/null || true)"
           {
             echo "## DataChord ${{ needs.preflight.outputs.stage }} deployment"
             echo
@@ -384,7 +397,7 @@ jobs:
             echo "- **ECS service:** \`data-chord-${{ needs.preflight.outputs.stage }}/data-chord-${{ needs.preflight.outputs.stage }}\`"
             echo "- **Reviewed plan SHA-256:** \`${{ needs.plan.outputs.plan_sha256 }}\`"
             echo "- **Verification result:** ${{ job.status }}"
-            if [ -n "${preview_url}" ]; then
-              echo "- **Internal preview:** ${preview_url}"
+            if [ -n "${https_url}" ]; then
+              echo "- **Internal HTTPS endpoint:** ${https_url}"
             fi
           } >> "${GITHUB_STEP_SUMMARY}"

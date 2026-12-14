@@ -62,6 +62,9 @@ def test_release_resolves_a_published_scanned_image_and_deploys_by_digest() -> N
     assert "steps.image.outputs.image_uri" in workflow
     assert "Verify VPC and subnet ownership" in workflow
     assert "cloud_one_environment.py verify-subnets" in workflow
+    assert "Verify the HTTPS certificate contract" in workflow
+    assert "aws acm describe-certificate" in workflow
+    assert "cloud_one_environment.py verify-certificate" in workflow
     assert "MapPublicIpOnLaunch" not in workflow
 
 
@@ -94,7 +97,7 @@ def test_release_applies_only_the_same_run_reviewed_plan() -> None:
     assert "aws ecs run-task" in workflow
     assert "tasks-stopped" in workflow
     assert "target-in-service" in workflow
-    assert "internal_dev_preview_url" in workflow
+    assert "internal_dev_https_url" in workflow
 
 
 def test_bootstrap_is_network_independent_and_approval_gated() -> None:

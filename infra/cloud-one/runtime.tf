@@ -125,7 +125,7 @@ resource "aws_security_group" "task" {
   vpc_id      = var.vpc_id
 
   dynamic "ingress" {
-    for_each = local.internal_dev_preview_active ? [1] : []
+    for_each = local.internal_https_active ? [1] : []
     content {
       description     = "DataChord traffic from the internal dev ALB"
       from_port       = 8000
@@ -181,14 +181,14 @@ resource "aws_ecs_task_definition" "app" {
       { name = "DATA_CHORD_ASSET_VERSION", value = var.image_digest },
       { name = "DATA_CHORD_CDE_RECOMMENDATION_CACHE_TABLE", value = module.data_plane.cde_recommendation_cache_table_name },
       { name = "DATA_CHORD_HARMONIZATION_CACHE_TABLE", value = module.data_plane.harmonization_cache_table_name },
-      { name = "DATA_CHORD_IDENTITY_SOURCE", value = local.internal_dev_preview_active ? "shared" : "trusted_proxy" },
+      { name = "DATA_CHORD_IDENTITY_SOURCE", value = local.internal_https_active ? "shared" : "trusted_proxy" },
       { name = "DATA_CHORD_MAX_ACTIVE_JOBS", value = tostring(var.maximum_active_jobs) },
       { name = "DATA_CHORD_PROFILE", value = "hosted" },
       { name = "DATA_CHORD_REFERENCE_TABLE", value = module.data_plane.reference_data_table_name },
       { name = "DATA_CHORD_S3_BUCKET", value = module.data_plane.workflow_bucket_name },
       { name = "DATA_CHORD_S3_PREFIX", value = local.deployment_prefix },
       { name = "DATA_CHORD_STORAGE", value = "s3" },
-      ], local.internal_dev_preview_active ? [
+      ], local.internal_https_active ? [
       { name = "DEV_MODE", value = "true" },
     ] : [])
     logConfiguration = {
@@ -243,7 +243,7 @@ resource "aws_ecs_service" "app" {
   }
 
   dynamic "load_balancer" {
-    for_each = local.internal_dev_preview_active ? [1] : []
+    for_each = local.internal_https_active ? [1] : []
     content {
       target_group_arn = aws_lb_target_group.internal_dev[0].arn
       container_name   = "app"
@@ -251,7 +251,7 @@ resource "aws_ecs_service" "app" {
     }
   }
 
-  depends_on = [aws_lb_listener.internal_dev_http]
+  depends_on = [aws_lb_listener.internal_dev_https]
 
   tags = local.common_tags
 }

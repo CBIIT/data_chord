@@ -17,8 +17,10 @@ def _document() -> dict[str, object]:
         "account_id": "211125567571",
         "application_role_boundary_arn": ("arn:aws:iam::211125567571:policy/cbiit-datachord-application-role-boundary"),
         "application_role_path": "/application/",
+        "certificate_arn": None,
+        "hostname": None,
         "ingress_cidr_blocks": [],
-        "internal_dev_preview_enabled": False,
+        "internal_https_enabled": False,
         "manage_ecr_registry_scanning": True,
         "private_subnet_ids": [],
         "region": "us-east-1",
@@ -74,7 +76,9 @@ def test_runtime_renders_only_after_exact_network_and_digest(tmp_path: Path) -> 
         "subnet-0fedcba9876543210",
     ]
     document["ingress_cidr_blocks"] = ["10.208.0.0/21"]
-    document["internal_dev_preview_enabled"] = True
+    document["internal_https_enabled"] = True
+    document["hostname"] = "harmonize-dev.datacommons.cancer.gov"
+    document["certificate_arn"] = "arn:aws:acm:us-east-1:211125567571:certificate/0f4a0847-2cb8-4a61-bcdd-a526708fc525"
     environment = _environment(tmp_path, document)
     digest = "sha256:" + "b" * 64
 
@@ -84,14 +88,16 @@ def test_runtime_renders_only_after_exact_network_and_digest(tmp_path: Path) -> 
 
     assert network.returncode == 0, network.stderr
     assert bootstrap.returncode == 0, bootstrap.stderr
-    assert json.loads(bootstrap.stdout)["internal_dev_preview_enabled"] is False
+    assert json.loads(bootstrap.stdout)["internal_https_enabled"] is False
     assert result.returncode == 0, result.stderr
     variables = json.loads(result.stdout)
     assert variables["runtime_enabled"] is True
     assert variables["image_digest"] == digest
     assert variables["expected_account_id"] == "211125567571"
     assert variables["aws_region"] == "us-east-1"
-    assert variables["internal_dev_preview_enabled"] is True
+    assert variables["internal_https_enabled"] is True
+    assert variables["hostname"] == "harmonize-dev.datacommons.cancer.gov"
+    assert variables["certificate_arn"].endswith("0f4a0847-2cb8-4a61-bcdd-a526708fc525")
     assert variables["manage_ecr_registry_scanning"] is True
     assert variables["manage_image_repository"] is True
     assert variables["manage_macie_account"] is True
@@ -118,18 +124,43 @@ def test_qa_promotes_the_canonical_dev_image_without_owning_account_singletons(t
     assert variables["manage_macie_account"] is False
 
 
-def test_internal_preview_is_dev_only_and_requires_an_ingress_cidr(tmp_path: Path) -> None:
+def test_internal_https_is_dev_only_and_requires_its_endpoint_contract(tmp_path: Path) -> None:
     document = _document()
-    document["internal_dev_preview_enabled"] = True
+    document["internal_https_enabled"] = True
 
     missing_cidr = _run("validate", _environment(tmp_path, document), "cbiit", "dev")
-    non_dev_document = {**document, "ingress_cidr_blocks": ["10.0.0.0/8"]}
+    document["ingress_cidr_blocks"] = ["10.0.0.0/8"]
+    missing_hostname = _run("validate", _environment(tmp_path, document), "cbiit", "dev")
+    document["hostname"] = "harmonize-dev.datacommons.cancer.gov"
+    missing_certificate = _run("validate", _environment(tmp_path, document), "cbiit", "dev")
+    document["certificate_arn"] = "arn:aws:acm:us-east-1:211125567571:certificate/0f4a0847-2cb8-4a61-bcdd-a526708fc525"
+    non_dev_document = {**document, "hostname": "harmonize-qa.datacommons.cancer.gov"}
     non_dev = _run("validate", _environment(tmp_path, non_dev_document), "cbiit", "qa")
 
     assert missing_cidr.returncode == 2
     assert "requires at least one ingress_cidr_blocks" in missing_cidr.stderr
+    assert missing_hostname.returncode == 2
+    assert "requires hostname" in missing_hostname.stderr
+    assert missing_certificate.returncode == 2
+    assert "requires certificate_arn" in missing_certificate.stderr
     assert non_dev.returncode == 2
     assert "restricted to dev" in non_dev.stderr
+
+
+def test_cbiit_hostname_and_certificate_must_match_the_environment(tmp_path: Path) -> None:
+    document = _document()
+    document["hostname"] = "harmonize.datacommons.cancer.gov"
+
+    wrong_hostname = _run("validate", _environment(tmp_path, document), "cbiit", "dev")
+
+    document["hostname"] = "harmonize-dev.datacommons.cancer.gov"
+    document["certificate_arn"] = "arn:aws:acm:us-west-2:211125567571:certificate/0f4a0847-2cb8-4a61-bcdd-a526708fc525"
+    wrong_certificate = _run("validate", _environment(tmp_path, document), "cbiit", "dev")
+
+    assert wrong_hostname.returncode == 2
+    assert "cbiit dev hostname must be harmonize-dev.datacommons.cancer.gov" in wrong_hostname.stderr
+    assert wrong_certificate.returncode == 2
+    assert "certificate_arn must be an ACM certificate in account_id and region" in wrong_certificate.stderr
 
 
 def test_environment_contract_rejects_unknown_fields(tmp_path: Path) -> None:
@@ -211,3 +242,41 @@ def test_verify_subnets_cli_rejects_the_wrong_vpc(tmp_path: Path) -> None:
 
     assert result.returncode == 2
     assert "must belong to the configured VPC" in result.stderr
+
+
+def test_verify_certificate_requires_the_configured_issued_wildcard(tmp_path: Path) -> None:
+    document = _document()
+    document["hostname"] = "harmonize-dev.datacommons.cancer.gov"
+    document["certificate_arn"] = "arn:aws:acm:us-east-1:211125567571:certificate/0f4a0847-2cb8-4a61-bcdd-a526708fc525"
+    environment = _environment(tmp_path, document)
+    response = tmp_path / "certificate.json"
+    certificate = {
+        "Certificate": {
+            "CertificateArn": document["certificate_arn"],
+            "DomainName": "*.datacommons.cancer.gov",
+            "SubjectAlternativeNames": [
+                "*.datacommons.cancer.gov",
+                "datacommons.cancer.gov",
+            ],
+            "Status": "ISSUED",
+        }
+    }
+    response.write_text(json.dumps(certificate), encoding="utf-8")
+
+    valid = _run("verify-certificate", environment, "cbiit", "dev", response)
+
+    certificate["Certificate"]["Status"] = "EXPIRED"
+    response.write_text(json.dumps(certificate), encoding="utf-8")
+    expired = _run("verify-certificate", environment, "cbiit", "dev", response)
+
+    certificate["Certificate"]["Status"] = "ISSUED"
+    certificate["Certificate"]["DomainName"] = "*.example.org"
+    certificate["Certificate"]["SubjectAlternativeNames"] = ["*.example.org"]
+    response.write_text(json.dumps(certificate), encoding="utf-8")
+    wrong_domain = _run("verify-certificate", environment, "cbiit", "dev", response)
+
+    assert valid.returncode == 0, valid.stderr
+    assert expired.returncode == 2
+    assert "must have ISSUED status" in expired.stderr
+    assert wrong_domain.returncode == 2
+    assert "does not cover hostname" in wrong_domain.stderr
