@@ -41,9 +41,9 @@ _HOSTNAME = re.compile(
 )
 _STAGES = {"dev", "qa", "staging", "prod"}
 _CBIIT_HOSTNAMES = {
-    "dev": "harmonize-dev.datacommons.cancer.gov",
-    "qa": "harmonize-qa.datacommons.cancer.gov",
-    "staging": "harmonize-staging.datacommons.cancer.gov",
+    "dev": "harmonization-dev.datacommons.cancer.gov",
+    "qa": "harmonization-qa.datacommons.cancer.gov",
+    "staging": "harmonization-stage.datacommons.cancer.gov",
     "prod": "harmonize.datacommons.cancer.gov",
 }
 
