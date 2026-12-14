@@ -136,13 +136,20 @@ def test_release_base_images_are_pinned_by_digest() -> None:
     assert "python:3.13-slim-bookworm" not in dockerfile
     assert dockerfile.count("dnf install -y --releasever=latest") == 2
     for patched_rpm in (
-        "python3.13-3.13.18-1.amzn2023.0.1",
-        "openssl-libs-3.5.8-1.amzn2023.0.4",
+        "glibc-2.34-231.amzn2023.0.8",
+        "glibc-common-2.34-231.amzn2023.0.8",
+        "glibc-minimal-langpack-2.34-231.amzn2023.0.8",
+        "python3.13-3.13.18-1.amzn2023.0.2",
+        "openssl-libs-3.5.8-1.amzn2023.0.5",
         "pcre2-10.40-1.amzn2023.0.5",
-        "expat-2.8.3-1.amzn2023.0.1",
+        "expat-2.11.0-1.amzn2023.0.1",
         "rpm-4.16.1.3-29.amzn2023.0.10",
-        "libcurl-minimal-8.21.0-5.amzn2023.0.4",
+        "libcurl-minimal-8.21.0-5.amzn2023.0.5",
         "libcap-2.73-1.amzn2023.0.8",
+        "libyaml-0.2.5-5.amzn2023.0.3",
+        "krb5-libs-1.21.3-8.amzn2023.0.3",
+        "sqlite-libs-3.40.0-1.amzn2023.0.10",
+        "gpgme-1.23.2-183.amzn2023",
     ):
         assert patched_rpm in dockerfile
 
