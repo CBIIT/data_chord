@@ -10,8 +10,8 @@ the release advances or a new issue is found.
 - Region: `us-east-1`
 - VPC: `vpc-29a12251` (`vpc-dev-us-east-1`)
 - Private ECS subnets: `subnet-4f35f112` and `subnet-409a0424`
-- Deployment profile: private dev, one Fargate task, internal HTTP ALB, no
-  public ingress or production authentication
+- Deployment profile: private dev, one Fargate task, internal HTTPS ALB, no
+  public ingress, with shared dev identity pending NIH Login integration
 
 ## Verified before runtime deployment
 
@@ -22,6 +22,10 @@ the release advances or a new issue is found.
   dev VPC, span two Availability Zones, and do not assign public IP addresses.
 - The shared route table sends `0.0.0.0/0` through the Cloud One transit gateway
   and includes an S3 VPC endpoint.
+- ACM contains the issued Cloud One wildcard certificate for
+  `*.datacommons.cancer.gov` and `datacommons.cancer.gov`, identifier
+  `0f4a0847-2cb8-4a61-bcdd-a526708fc525`. It is an imported certificate, so
+  Cloud One—not ACM managed renewal—must replace it before expiration.
 - The Bedrock catalog contains GPT-5.6 Luna and GPT-5.6 Sol, and both corresponding
   US inference profiles report `ACTIVE`. Runtime invocation by the ECS task role
   remains part of the deployment smoke test.
@@ -123,14 +127,15 @@ the release advances or a new issue is found.
 3. **The VPC is shared.** Its owner is AWS account `019211168375`; DataChord can
    deploy workloads into the shared subnets but does not manage the underlying
    network.
-4. **The internal preview is intentionally not a production user endpoint.** It
-   uses HTTP and a fixed shared dev identity, and has no Cognito, TLS certificate,
-   or friendly DNS name. Its ALB security group permits HTTP from `0.0.0.0/0`,
-   but the ALB is internal and has only private VPC addresses; callers must still
-   have an existing private route through an approved connected network such as
-   the NCI VPN. Authentication and authorization for a future user-facing service
-   remain the deploying organization's responsibility. No public or
-   external-internet endpoint is requested for dev.
+4. **DEV remains internal while its managed endpoint is established.** The
+   issued `*.datacommons.cancer.gov` certificate is configured for an internal
+   HTTPS listener, with HTTP redirected to HTTPS. The stable internal name is
+   `harmonize-dev.datacommons.cancer.gov`; NIH Networking must create its CNAME
+   to the internal ALB before hostname validation can complete. The application
+   continues to use a fixed shared dev identity until NIH Login OIDC is enabled.
+   The ALB has only private VPC addresses, so callers must still have an approved
+   private route such as the NCI VPN. No public or external-internet endpoint is
+   requested for dev.
 5. **Two third-party Actions still target deprecated Node.js 20.** GitHub forced
    `actions/create-github-app-token` and the artifact upload/download actions to
    Node.js 24 during this release. The run passed, but their pinned versions

@@ -126,15 +126,29 @@ variable "private_subnet_ids" {
 }
 
 variable "ingress_cidr_blocks" {
-  description = "Internal CIDR ranges allowed to reach the dev preview load balancer. Empty keeps the runtime health-check-only."
+  description = "Internal CIDR ranges allowed to reach the dev application load balancer. Empty keeps the runtime health-check-only."
   type        = list(string)
   default     = []
 }
 
-variable "internal_dev_preview_enabled" {
-  description = "Whether to expose the dev service through an internal HTTP ALB with temporary shared dev identity."
+variable "internal_https_enabled" {
+  description = "Whether to expose the dev service through its durable internal HTTPS ALB."
   type        = bool
   default     = false
+}
+
+variable "hostname" {
+  description = "Externally managed DNS hostname for the internal HTTPS entry point."
+  type        = string
+  default     = null
+  nullable    = true
+}
+
+variable "certificate_arn" {
+  description = "Externally managed ACM certificate used by the internal HTTPS listener."
+  type        = string
+  default     = null
+  nullable    = true
 }
 
 variable "container_cpu" {

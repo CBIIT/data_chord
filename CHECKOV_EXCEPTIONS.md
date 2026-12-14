@@ -32,7 +32,6 @@ before the listed date.
 | Policy | Affected resources | Why the exception exists | Resolution condition |
 | --- | --- | --- | --- |
 | `CKV_AWS_150` | Legacy and Cloud One development ALBs | Development load balancers are intentionally replaceable while the managed endpoint is being established. | Enable deletion protection before promotion beyond development. |
-| `CKV2_AWS_20`, `CKV_AWS_2`, `CKV_AWS_103` | Cloud One internal development listener | The internal, no-user preview remains HTTP-only until Cloud One certificate and DNS requests complete. Access is constrained by the internal ALB and network path. | Install the managed certificate, use HTTPS, and remove all three exceptions. |
 | `CKV_AWS_333` | Legacy full-application ECS service | This non-Cloud-One root still runs Fargate tasks in routed subnets and needs public task addresses for outbound access. The Cloud One runtime uses private subnets. | Move the legacy service to private subnets with approved egress, or retire the root. |
 
 ## Intentional design exceptions

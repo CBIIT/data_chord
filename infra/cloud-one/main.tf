@@ -10,10 +10,10 @@ data "aws_caller_identity" "current" {
 }
 
 locals {
-  name_prefix                 = "data-chord-${var.environment}"
-  image_repository_name       = coalesce(var.image_repository_name, local.name_prefix)
-  deployment_prefix           = "datachord/${var.deployment_target}/${var.environment}"
-  internal_dev_preview_active = var.runtime_enabled && var.internal_dev_preview_enabled
+  name_prefix           = "data-chord-${var.environment}"
+  image_repository_name = coalesce(var.image_repository_name, local.name_prefix)
+  deployment_prefix     = "datachord/${var.deployment_target}/${var.environment}"
+  internal_https_active = var.runtime_enabled && var.internal_https_enabled
   common_tags = {
     Project     = "data-chord"
     Environment = var.environment
@@ -21,14 +21,16 @@ locals {
   }
 }
 
-check "internal_dev_preview_scope" {
+check "internal_https_scope" {
   assert {
-    condition = !var.internal_dev_preview_enabled || (
+    condition = !var.internal_https_enabled || (
       var.environment == "dev" &&
       var.runtime_enabled &&
-      length(var.ingress_cidr_blocks) > 0
+      length(var.ingress_cidr_blocks) > 0 &&
+      var.hostname != null &&
+      var.certificate_arn != null
     )
-    error_message = "internal_dev_preview_enabled requires the dev runtime and at least one internal ingress CIDR."
+    error_message = "internal_https_enabled requires the dev runtime, hostname, certificate ARN, and at least one internal ingress CIDR."
   }
 }
 

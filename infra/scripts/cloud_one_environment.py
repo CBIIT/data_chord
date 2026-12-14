@@ -16,8 +16,10 @@ _FIELDS = {
     "account_id",
     "application_role_boundary_arn",
     "application_role_path",
+    "certificate_arn",
+    "hostname",
     "ingress_cidr_blocks",
-    "internal_dev_preview_enabled",
+    "internal_https_enabled",
     "manage_ecr_registry_scanning",
     "private_subnet_ids",
     "region",
@@ -32,7 +34,18 @@ _SLUG = re.compile(r"^[a-z][a-z0-9-]*$")
 _VPC = re.compile(r"^vpc-[0-9a-f]+$")
 _SUBNET = re.compile(r"^subnet-[0-9a-f]+$")
 _DIGEST = re.compile(r"^sha256:[0-9a-f]{64}$")
+_CERTIFICATE_ID = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
+_HOSTNAME = re.compile(
+    r"^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?"
+    r"(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$"
+)
 _STAGES = {"dev", "qa", "staging", "prod"}
+_CBIIT_HOSTNAMES = {
+    "dev": "harmonize-dev.datacommons.cancer.gov",
+    "qa": "harmonize-qa.datacommons.cancer.gov",
+    "staging": "harmonize-staging.datacommons.cancer.gov",
+    "prod": "harmonize.datacommons.cancer.gov",
+}
 
 
 class ConfigurationError(ValueError):
@@ -44,8 +57,10 @@ class Environment:
     account_id: str
     application_role_boundary_arn: str
     application_role_path: str
+    certificate_arn: str | None
+    hostname: str | None
     ingress_cidr_blocks: tuple[str, ...]
-    internal_dev_preview_enabled: bool
+    internal_https_enabled: bool
     manage_ecr_registry_scanning: bool
     private_subnet_ids: tuple[str, ...]
     region: str
@@ -64,13 +79,15 @@ class Environment:
             "application_role_boundary_arn": self.application_role_boundary_arn,
             "application_role_path": self.application_role_path,
             "aws_region": self.region,
+            "certificate_arn": self.certificate_arn,
             "deployment_target": self.target,
             "environment": self.stage,
             "expected_account_id": self.account_id,
+            "hostname": self.hostname,
             "image_digest": image_digest,
             "image_repository_name": f"data-chord-{image_environment}",
             "ingress_cidr_blocks": list(self.ingress_cidr_blocks),
-            "internal_dev_preview_enabled": self.internal_dev_preview_enabled if runtime_enabled else False,
+            "internal_https_enabled": self.internal_https_enabled if runtime_enabled else False,
             "manage_ecr_registry_scanning": self.manage_ecr_registry_scanning,
             "manage_image_repository": self.manage_ecr_registry_scanning,
             "manage_macie_account": self.manage_ecr_registry_scanning,
@@ -101,8 +118,10 @@ def load(path: Path, target: str, stage: str) -> Environment:
         account_id=_string(document, "account_id"),
         application_role_boundary_arn=_string(document, "application_role_boundary_arn"),
         application_role_path=_string(document, "application_role_path"),
+        certificate_arn=_optional_string(document, "certificate_arn"),
+        hostname=_optional_string(document, "hostname"),
         ingress_cidr_blocks=_strings(document, "ingress_cidr_blocks"),
-        internal_dev_preview_enabled=_boolean(document, "internal_dev_preview_enabled"),
+        internal_https_enabled=_boolean(document, "internal_https_enabled"),
         manage_ecr_registry_scanning=_boolean(document, "manage_ecr_registry_scanning"),
         private_subnet_ids=_strings(document, "private_subnet_ids"),
         region=_string(document, "region"),
@@ -135,14 +154,29 @@ def _validate(environment: Environment) -> None:
     if len(set(environment.private_subnet_ids)) != len(environment.private_subnet_ids):
         raise ConfigurationError("private_subnet_ids must not contain duplicates")
     _validate_ingress_cidrs(environment.ingress_cidr_blocks)
-    _validate_internal_preview(environment)
+    _validate_internal_https(environment)
 
 
-def _validate_internal_preview(environment: Environment) -> None:
-    if environment.internal_dev_preview_enabled and environment.stage != "dev":
-        raise ConfigurationError("internal_dev_preview_enabled is restricted to dev")
-    if environment.internal_dev_preview_enabled and not environment.ingress_cidr_blocks:
-        raise ConfigurationError("internal dev preview requires at least one ingress_cidr_blocks entry")
+def _validate_internal_https(environment: Environment) -> None:
+    if environment.hostname is not None and not _HOSTNAME.fullmatch(environment.hostname):
+        raise ConfigurationError("hostname must be a lowercase fully qualified DNS name")
+    if environment.target == "cbiit" and environment.hostname is not None:
+        expected_hostname = _CBIIT_HOSTNAMES[environment.stage]
+        if environment.hostname != expected_hostname:
+            raise ConfigurationError(f"cbiit {environment.stage} hostname must be {expected_hostname}")
+    if environment.certificate_arn is not None:
+        prefix = f"arn:aws:acm:{environment.region}:{environment.account_id}:certificate/"
+        certificate_id = environment.certificate_arn.removeprefix(prefix)
+        if not environment.certificate_arn.startswith(prefix) or not _CERTIFICATE_ID.fullmatch(certificate_id):
+            raise ConfigurationError("certificate_arn must be an ACM certificate in account_id and region")
+    if environment.internal_https_enabled and environment.stage != "dev":
+        raise ConfigurationError("internal_https_enabled is restricted to dev")
+    if environment.internal_https_enabled and not environment.ingress_cidr_blocks:
+        raise ConfigurationError("internal HTTPS requires at least one ingress_cidr_blocks entry")
+    if environment.internal_https_enabled and environment.hostname is None:
+        raise ConfigurationError("internal HTTPS requires hostname")
+    if environment.internal_https_enabled and environment.certificate_arn is None:
+        raise ConfigurationError("internal HTTPS requires certificate_arn")
 
 
 def _validate_ingress_cidrs(cidrs: tuple[str, ...]) -> None:
@@ -186,10 +220,31 @@ def require_aws_subnets(environment: Environment, document: object) -> None:
     if any(item.get("State") != "available" for item in subnets):
         raise ConfigurationError("every subnet must be available")
     if any(item.get("MapPublicIpOnLaunch") is not False for item in subnets):
-        raise ConfigurationError("the internal dev preview requires private subnets")
+        raise ConfigurationError("the internal dev runtime requires private subnets")
     zones = {item.get("AvailabilityZone") for item in subnets}
     if None in zones or len(zones) < 2:
         raise ConfigurationError("private subnets must span at least two Availability Zones")
+
+
+def require_aws_certificate(environment: Environment, document: object) -> None:
+    """Verify that AWS returned the configured issued certificate and hostname coverage."""
+
+    if environment.certificate_arn is None or environment.hostname is None:
+        raise ConfigurationError("certificate verification requires certificate_arn and hostname")
+    root = _object(document, "AWS certificate response")
+    certificate = _object(root.get("Certificate"), "AWS certificate")
+    if certificate.get("CertificateArn") != environment.certificate_arn:
+        raise ConfigurationError("AWS did not return the configured certificate_arn")
+    if certificate.get("Status") != "ISSUED":
+        raise ConfigurationError("the configured certificate must have ISSUED status")
+    names = {certificate.get("DomainName")}
+    subject_alternative_names = certificate.get("SubjectAlternativeNames", [])
+    if not isinstance(subject_alternative_names, list):
+        raise ConfigurationError("AWS certificate SubjectAlternativeNames must be a list")
+    names.update(subject_alternative_names)
+    suffix = environment.hostname.split(".", maxsplit=1)[1]
+    if environment.hostname not in names and f"*.{suffix}" not in names:
+        raise ConfigurationError("the configured certificate does not cover hostname")
 
 
 def _require_fields(document: dict[str, object]) -> None:
@@ -249,7 +304,7 @@ def _json(path: Path, label: str) -> object:
 
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser()
-    parser.add_argument("action", choices=("validate", "get", "tofu-vars", "verify-subnets"))
+    parser.add_argument("action", choices=("validate", "get", "tofu-vars", "verify-certificate", "verify-subnets"))
     parser.add_argument("path", type=Path)
     parser.add_argument("target")
     parser.add_argument("stage")
@@ -276,6 +331,8 @@ def _get_action(environment: Environment, field: str | None, extra: str | None) 
         raise ConfigurationError("get accepts exactly one field")
     values: dict[str, str | tuple[str, ...] | None] = {
         "account_id": environment.account_id,
+        "certificate_arn": environment.certificate_arn,
+        "hostname": environment.hostname,
         "private_subnet_ids": environment.private_subnet_ids,
         "region": environment.region,
         "state_bucket_name": environment.state_bucket_name,
@@ -316,6 +373,10 @@ def main(arguments: list[str]) -> int:
             if args.value is None or args.image_digest is not None:
                 raise ConfigurationError("verify-subnets requires exactly one AWS response path")
             require_aws_subnets(environment, _json(Path(args.value), "AWS subnet response"))
+        elif args.action == "verify-certificate":
+            if args.value is None or args.image_digest is not None:
+                raise ConfigurationError("verify-certificate requires exactly one AWS response path")
+            require_aws_certificate(environment, _json(Path(args.value), "AWS certificate response"))
         else:
             _tofu_vars_action(environment, args.value, args.image_digest)
         return 0

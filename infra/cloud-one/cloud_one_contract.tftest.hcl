@@ -161,16 +161,18 @@ run "runtime_uses_the_immutable_image_and_private_network" {
   }
 }
 
-run "dev_preview_uses_an_internal_alb_and_explicit_dev_identity" {
+run "dev_https_uses_an_internal_alb_and_explicit_dev_identity" {
   command = plan
 
   variables {
-    runtime_enabled              = true
-    internal_dev_preview_enabled = true
-    image_digest                 = "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
-    vpc_id                       = "vpc-0123456789abcdef0"
-    private_subnet_ids           = ["subnet-0123456789abcdef0", "subnet-0fedcba9876543210"]
-    ingress_cidr_blocks          = ["0.0.0.0/0"]
+    runtime_enabled        = true
+    internal_https_enabled = true
+    hostname               = "harmonize-dev.datacommons.cancer.gov"
+    certificate_arn        = "arn:aws:acm:us-east-1:123456789012:certificate/0f4a0847-2cb8-4a61-bcdd-a526708fc525"
+    image_digest           = "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+    vpc_id                 = "vpc-0123456789abcdef0"
+    private_subnet_ids     = ["subnet-0123456789abcdef0", "subnet-0fedcba9876543210"]
+    ingress_cidr_blocks    = ["0.0.0.0/0"]
   }
 
   assert {
@@ -178,9 +180,15 @@ run "dev_preview_uses_an_internal_alb_and_explicit_dev_identity" {
       aws_lb.internal_dev[0].internal == true &&
       aws_lb.internal_dev[0].subnets == toset(var.private_subnet_ids) &&
       aws_lb_listener.internal_dev_http[0].port == 80 &&
+      one(aws_lb_listener.internal_dev_http[0].default_action).type == "redirect" &&
+      one(one(aws_lb_listener.internal_dev_http[0].default_action).redirect).protocol == "HTTPS" &&
+      aws_lb_listener.internal_dev_https[0].port == 443 &&
+      aws_lb_listener.internal_dev_https[0].protocol == "HTTPS" &&
+      aws_lb_listener.internal_dev_https[0].certificate_arn == var.certificate_arn &&
+      aws_lb_listener.internal_dev_https[0].ssl_policy == "ELBSecurityPolicy-TLS13-1-2-2021-06" &&
       aws_lb_target_group.internal_dev[0].health_check[0].path == "/healthz"
     )
-    error_message = "The dev preview must use an internal HTTP ALB across the approved private subnets."
+    error_message = "Dev must use an internal HTTPS ALB and redirect HTTP across the approved private subnets."
   }
 
   assert {
@@ -188,7 +196,7 @@ run "dev_preview_uses_an_internal_alb_and_explicit_dev_identity" {
       output.runtime_environment.DATA_CHORD_IDENTITY_SOURCE == "shared" &&
       output.runtime_environment.DEV_MODE == "true"
     )
-    error_message = "The no-user dev preview must explicitly enable shared dev identity."
+    error_message = "The pre-OIDC dev endpoint must explicitly enable shared dev identity."
   }
 
   assert {
@@ -200,9 +208,18 @@ run "dev_preview_uses_an_internal_alb_and_explicit_dev_identity" {
 
   assert {
     condition = (
-      toset(one(aws_security_group.internal_alb[0].ingress).cidr_blocks) == toset(["0.0.0.0/0"]) &&
+      toset([for rule in aws_security_group.internal_alb[0].ingress : rule.from_port]) == toset([80, 443]) &&
+      alltrue([
+        for rule in aws_security_group.internal_alb[0].ingress :
+        toset(rule.cidr_blocks) == toset(["0.0.0.0/0"])
+      ]) &&
       toset(one(aws_security_group.task[0].ingress).security_groups) == toset([aws_security_group.internal_alb[0].id])
     )
-    error_message = "The internal ALB must accept the configured client CIDRs, and only the ALB may reach the task."
+    error_message = "The internal ALB must accept HTTP redirect and HTTPS traffic from configured client CIDRs, and only the ALB may reach the task."
+  }
+
+  assert {
+    condition     = output.internal_dev_https_url == "https://harmonize-dev.datacommons.cancer.gov"
+    error_message = "The deployment output must expose the stable DEV HTTPS URL."
   }
 }

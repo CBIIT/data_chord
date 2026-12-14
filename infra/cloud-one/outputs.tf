@@ -22,13 +22,13 @@ output "runtime_enabled" {
   value = var.runtime_enabled
 }
 
-output "internal_dev_preview_url" {
-  description = "Internal HTTP URL for the no-user dev preview. Reachable only through approved private network paths."
-  value       = local.internal_dev_preview_active ? "http://${aws_lb.internal_dev[0].dns_name}" : null
+output "internal_dev_https_url" {
+  description = "Stable internal HTTPS URL for DataChord dev. Reachable only through approved private network paths."
+  value       = local.internal_https_active ? "https://${var.hostname}" : null
 }
 
 output "internal_dev_target_group_arn" {
-  value = local.internal_dev_preview_active ? aws_lb_target_group.internal_dev[0].arn : null
+  value = local.internal_https_active ? aws_lb_target_group.internal_dev[0].arn : null
 }
 
 output "runtime_environment" {
@@ -37,14 +37,14 @@ output "runtime_environment" {
     DATA_CHORD_AGENTIC_WORKERS                = tostring(var.agentic_workers)
     DATA_CHORD_CDE_RECOMMENDATION_CACHE_TABLE = module.data_plane.cde_recommendation_cache_table_name
     DATA_CHORD_HARMONIZATION_CACHE_TABLE      = module.data_plane.harmonization_cache_table_name
-    DATA_CHORD_IDENTITY_SOURCE                = local.internal_dev_preview_active ? "shared" : "trusted_proxy"
+    DATA_CHORD_IDENTITY_SOURCE                = local.internal_https_active ? "shared" : "trusted_proxy"
     DATA_CHORD_MAX_ACTIVE_JOBS                = tostring(var.maximum_active_jobs)
     DATA_CHORD_PROFILE                        = "hosted"
     DATA_CHORD_REFERENCE_TABLE                = module.data_plane.reference_data_table_name
     DATA_CHORD_S3_BUCKET                      = module.data_plane.workflow_bucket_name
     DATA_CHORD_S3_PREFIX                      = local.deployment_prefix
     DATA_CHORD_STORAGE                        = "s3"
-    }, local.internal_dev_preview_active ? {
+    }, local.internal_https_active ? {
     DEV_MODE = "true"
   } : {})
 }

@@ -41,7 +41,7 @@ dev = [
     "pip>=26.2",  # CVE remediation for the audited virtualenv pip package
     "pre-commit>=3.8",
     # transitive dep pin for security (CVE remediation)
-    "filelock>=4.2.1",  # CVE-2026-112907, CVE-2026-112913, CVE-2026-112940
+    "filelock>=4.3.0",  # 2026 filelock CVE remediation
     "msgpack>=1.2.3",  # CVE-2026-114613
     "setuptools>=84.2.1",  # GHSA-xmj3-9gf7-h52w
     "virtualenv>=21.14.13",  # CVE-2026-115586
