@@ -77,7 +77,7 @@ def test_runtime_renders_only_after_exact_network_and_digest(tmp_path: Path) -> 
     ]
     document["ingress_cidr_blocks"] = ["10.208.0.0/21"]
     document["internal_https_enabled"] = True
-    document["hostname"] = "harmonize-dev.datacommons.cancer.gov"
+    document["hostname"] = "harmonization-dev.datacommons.cancer.gov"
     document["certificate_arn"] = "arn:aws:acm:us-east-1:211125567571:certificate/0f4a0847-2cb8-4a61-bcdd-a526708fc525"
     environment = _environment(tmp_path, document)
     digest = "sha256:" + "b" * 64
@@ -96,7 +96,7 @@ def test_runtime_renders_only_after_exact_network_and_digest(tmp_path: Path) -> 
     assert variables["expected_account_id"] == "211125567571"
     assert variables["aws_region"] == "us-east-1"
     assert variables["internal_https_enabled"] is True
-    assert variables["hostname"] == "harmonize-dev.datacommons.cancer.gov"
+    assert variables["hostname"] == "harmonization-dev.datacommons.cancer.gov"
     assert variables["certificate_arn"].endswith("0f4a0847-2cb8-4a61-bcdd-a526708fc525")
     assert variables["manage_ecr_registry_scanning"] is True
     assert variables["manage_image_repository"] is True
@@ -131,10 +131,10 @@ def test_internal_https_is_dev_only_and_requires_its_endpoint_contract(tmp_path:
     missing_cidr = _run("validate", _environment(tmp_path, document), "cbiit", "dev")
     document["ingress_cidr_blocks"] = ["10.0.0.0/8"]
     missing_hostname = _run("validate", _environment(tmp_path, document), "cbiit", "dev")
-    document["hostname"] = "harmonize-dev.datacommons.cancer.gov"
+    document["hostname"] = "harmonization-dev.datacommons.cancer.gov"
     missing_certificate = _run("validate", _environment(tmp_path, document), "cbiit", "dev")
     document["certificate_arn"] = "arn:aws:acm:us-east-1:211125567571:certificate/0f4a0847-2cb8-4a61-bcdd-a526708fc525"
-    non_dev_document = {**document, "hostname": "harmonize-qa.datacommons.cancer.gov"}
+    non_dev_document = {**document, "hostname": "harmonization-qa.datacommons.cancer.gov"}
     non_dev = _run("validate", _environment(tmp_path, non_dev_document), "cbiit", "qa")
 
     assert missing_cidr.returncode == 2
@@ -153,14 +153,37 @@ def test_cbiit_hostname_and_certificate_must_match_the_environment(tmp_path: Pat
 
     wrong_hostname = _run("validate", _environment(tmp_path, document), "cbiit", "dev")
 
-    document["hostname"] = "harmonize-dev.datacommons.cancer.gov"
+    document["hostname"] = "harmonization-dev.datacommons.cancer.gov"
     document["certificate_arn"] = "arn:aws:acm:us-west-2:211125567571:certificate/0f4a0847-2cb8-4a61-bcdd-a526708fc525"
     wrong_certificate = _run("validate", _environment(tmp_path, document), "cbiit", "dev")
 
     assert wrong_hostname.returncode == 2
-    assert "cbiit dev hostname must be harmonize-dev.datacommons.cancer.gov" in wrong_hostname.stderr
+    assert "cbiit dev hostname must be harmonization-dev.datacommons.cancer.gov" in wrong_hostname.stderr
     assert wrong_certificate.returncode == 2
     assert "certificate_arn must be an ACM certificate in account_id and region" in wrong_certificate.stderr
+
+
+@pytest.mark.parametrize(
+    ("stage", "hostname"),
+    [
+        ("qa", "harmonization-qa.datacommons.cancer.gov"),
+        ("staging", "harmonization-stage.datacommons.cancer.gov"),
+    ],
+)
+def test_cbiit_internal_tiers_use_the_approved_hostname_convention(
+    tmp_path: Path, stage: str, hostname: str
+) -> None:
+    document = _document()
+    document["hostname"] = hostname
+
+    valid = _run("validate", _environment(tmp_path, document), "cbiit", stage)
+
+    document["hostname"] = f"harmonize-{stage}.datacommons.cancer.gov"
+    wrong = _run("validate", _environment(tmp_path, document), "cbiit", stage)
+
+    assert valid.returncode == 0, valid.stderr
+    assert wrong.returncode == 2
+    assert f"cbiit {stage} hostname must be {hostname}" in wrong.stderr
 
 
 def test_environment_contract_rejects_unknown_fields(tmp_path: Path) -> None:
@@ -246,7 +269,7 @@ def test_verify_subnets_cli_rejects_the_wrong_vpc(tmp_path: Path) -> None:
 
 def test_verify_certificate_requires_the_configured_issued_wildcard(tmp_path: Path) -> None:
     document = _document()
-    document["hostname"] = "harmonize-dev.datacommons.cancer.gov"
+    document["hostname"] = "harmonization-dev.datacommons.cancer.gov"
     document["certificate_arn"] = "arn:aws:acm:us-east-1:211125567571:certificate/0f4a0847-2cb8-4a61-bcdd-a526708fc525"
     environment = _environment(tmp_path, document)
     response = tmp_path / "certificate.json"

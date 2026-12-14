@@ -130,7 +130,7 @@ the release advances or a new issue is found.
 4. **DEV remains internal while its managed endpoint is established.** The
    issued `*.datacommons.cancer.gov` certificate is configured for an internal
    HTTPS listener, with HTTP redirected to HTTPS. The stable internal name is
-   `harmonize-dev.datacommons.cancer.gov`; NIH Networking must create its CNAME
+   `harmonization-dev.datacommons.cancer.gov`; NIH Networking must create its CNAME
    to the internal ALB before hostname validation can complete. The application
    continues to use a fixed shared dev identity until NIH Login OIDC is enabled.
    The ALB has only private VPC addresses, so callers must still have an approved

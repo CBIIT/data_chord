@@ -167,7 +167,7 @@ run "dev_https_uses_an_internal_alb_and_explicit_dev_identity" {
   variables {
     runtime_enabled        = true
     internal_https_enabled = true
-    hostname               = "harmonize-dev.datacommons.cancer.gov"
+    hostname               = "harmonization-dev.datacommons.cancer.gov"
     certificate_arn        = "arn:aws:acm:us-east-1:123456789012:certificate/0f4a0847-2cb8-4a61-bcdd-a526708fc525"
     image_digest           = "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
     vpc_id                 = "vpc-0123456789abcdef0"
@@ -219,7 +219,7 @@ run "dev_https_uses_an_internal_alb_and_explicit_dev_identity" {
   }
 
   assert {
-    condition     = output.internal_dev_https_url == "https://harmonize-dev.datacommons.cancer.gov"
+    condition     = output.internal_dev_https_url == "https://harmonization-dev.datacommons.cancer.gov"
     error_message = "The deployment output must expose the stable DEV HTTPS URL."
   }
 }
