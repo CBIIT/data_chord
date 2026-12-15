@@ -5,9 +5,9 @@ resource "aws_cloudwatch_metric_alarm" "ecs_running_tasks" {
   alarm_description   = "DataChord has fewer running ECS tasks than its configured desired count."
   comparison_operator = "LessThanThreshold"
   evaluation_periods  = 2
-  datapoints_to_alarm  = 2
-  threshold            = var.desired_count
-  treat_missing_data   = "breaching"
+  datapoints_to_alarm = 2
+  threshold           = var.desired_count
+  treat_missing_data  = "breaching"
 
   namespace   = "ECS/ContainerInsights"
   metric_name = "RunningTaskCount"
@@ -29,9 +29,9 @@ resource "aws_cloudwatch_metric_alarm" "ecs_cpu_high" {
   alarm_description   = "DataChord ECS CPU utilization has exceeded 80 percent for 15 minutes."
   comparison_operator = "GreaterThanOrEqualToThreshold"
   evaluation_periods  = 3
-  datapoints_to_alarm  = 3
-  threshold            = 80
-  treat_missing_data   = "notBreaching"
+  datapoints_to_alarm = 3
+  threshold           = 80
+  treat_missing_data  = "notBreaching"
 
   namespace   = "AWS/ECS"
   metric_name = "CPUUtilization"
@@ -53,9 +53,9 @@ resource "aws_cloudwatch_metric_alarm" "ecs_memory_high" {
   alarm_description   = "DataChord ECS memory utilization has exceeded 85 percent for 15 minutes."
   comparison_operator = "GreaterThanOrEqualToThreshold"
   evaluation_periods  = 3
-  datapoints_to_alarm  = 3
-  threshold            = 85
-  treat_missing_data   = "notBreaching"
+  datapoints_to_alarm = 3
+  threshold           = 85
+  treat_missing_data  = "notBreaching"
 
   namespace   = "AWS/ECS"
   metric_name = "MemoryUtilization"
