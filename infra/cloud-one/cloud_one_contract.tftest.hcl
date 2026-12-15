@@ -154,6 +154,16 @@ run "runtime_uses_the_immutable_image_and_private_network" {
 
   assert {
     condition = (
+      aws_cloudwatch_metric_alarm.ecs_running_tasks[0].threshold == 1 &&
+      aws_cloudwatch_metric_alarm.ecs_running_tasks[0].treat_missing_data == "breaching" &&
+      aws_cloudwatch_metric_alarm.ecs_cpu_high[0].threshold == 80 &&
+      aws_cloudwatch_metric_alarm.ecs_memory_high[0].threshold == 85
+    )
+    error_message = "Every active runtime must alarm on task loss and sustained CPU or memory pressure."
+  }
+
+  assert {
+    condition = (
       jsondecode(aws_iam_role_policy.task_bedrock.policy).Statement[2].Action == "sts:GetServiceBearerToken" &&
       jsondecode(aws_iam_role_policy.task_bedrock.policy).Statement[2].Condition.StringEquals["sts:AWSServiceName"] == "bedrock.amazonaws.com"
     )
