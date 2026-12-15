@@ -259,3 +259,14 @@ def test_internal_alb_security_group_can_be_replaced_without_deadlocking_the_alb
     assert 'name_prefix = "${local.name_prefix}-internal-alb-"' in security_group
     assert "create_before_destroy = true" in security_group
     assert '\n  name        = "${local.name_prefix}-internal-alb"' not in security_group
+
+
+def test_internal_alb_preserves_cloud_one_managed_access_logging() -> None:
+    entrypoint = INTERNAL_DEV_ENTRYPOINT.read_text(encoding="utf-8")
+
+    load_balancer = entrypoint[
+        entrypoint.index('resource "aws_lb" "internal_dev"') : entrypoint.index(
+            'resource "aws_lb_target_group" "internal_dev"'
+        )
+    ]
+    assert "ignore_changes = [access_logs]" in load_balancer
