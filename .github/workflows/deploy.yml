@@ -343,7 +343,7 @@ jobs:
             --cluster "${service}" --services "${service}" \
             --query 'services[0].runningCount' --output text)"
           test "${running}" = "1"
-          target_group="$(tofu -chdir=infra/cloud-one output -raw internal_dev_target_group_arn 2>/dev/null || true)"
+          target_group="$(tofu -chdir=infra/cloud-one output -raw internal_target_group_arn 2>/dev/null || true)"
           if [ -n "${target_group}" ]; then
             aws elbv2 wait target-in-service --target-group-arn "${target_group}"
             healthy="$(aws elbv2 describe-target-health \
@@ -386,7 +386,7 @@ jobs:
       - name: Write deployment summary
         if: always()
         run: |
-          https_url="$(tofu -chdir=infra/cloud-one output -raw internal_dev_https_url 2>/dev/null || true)"
+          https_url="$(tofu -chdir=infra/cloud-one output -raw internal_https_url 2>/dev/null || true)"
           {
             echo "## DataChord ${{ needs.preflight.outputs.stage }} deployment"
             echo

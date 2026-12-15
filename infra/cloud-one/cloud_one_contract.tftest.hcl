@@ -229,7 +229,7 @@ run "dev_https_uses_an_internal_alb_and_explicit_dev_identity" {
   }
 
   assert {
-    condition     = output.internal_dev_https_url == "https://harmonization-dev.datacommons.cancer.gov"
+    condition     = output.internal_https_url == "https://harmonization-dev.datacommons.cancer.gov"
     error_message = "The deployment output must expose the stable DEV HTTPS URL."
   }
 }

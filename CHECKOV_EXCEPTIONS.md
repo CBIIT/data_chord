@@ -27,11 +27,11 @@ before the listed date.
 | `CKV_AWS_145` | Workflow S3 bucket | Cloud One has not supplied an approved customer-managed S3 key or key-administration model. S3 encryption remains enabled by AWS. | Configure the approved KMS key and remove the exception. |
 | `CKV_AWS_394` | Legacy full-application VPC subnets | Environment contracts do not yet provide an approved two-zone allowlist. The current configuration derives availability zones from the selected Region. | Add and enforce the approved availability-zone allowlist when Cloud One supplies it. |
 
-## Time-bounded development architecture
+## Time-bounded non-production architecture
 
 | Policy | Affected resources | Why the exception exists | Resolution condition |
 | --- | --- | --- | --- |
-| `CKV_AWS_150` | Legacy and Cloud One development ALBs | Development load balancers are intentionally replaceable while the managed endpoint is being established. | Enable deletion protection before promotion beyond development. |
+| `CKV_AWS_150` | Legacy and Cloud One non-production ALBs | Pre-authentication internal endpoints are intentionally replaceable while environment promotion is being validated. | Enable deletion protection before a production-like authenticated staging release. |
 | `CKV_AWS_333` | Legacy full-application ECS service | This non-Cloud-One root still runs Fargate tasks in routed subnets and needs public task addresses for outbound access. The Cloud One runtime uses private subnets. | Move the legacy service to private subnets with approved egress, or retire the root. |
 
 ## Intentional design exceptions

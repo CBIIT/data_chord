@@ -24,13 +24,13 @@ locals {
 check "internal_https_scope" {
   assert {
     condition = !var.internal_https_enabled || (
-      var.environment == "dev" &&
+      contains(["dev", "qa", "staging"], var.environment) &&
       var.runtime_enabled &&
       length(var.ingress_cidr_blocks) > 0 &&
       var.hostname != null &&
       var.certificate_arn != null
     )
-    error_message = "internal_https_enabled requires the dev runtime, hostname, certificate ARN, and at least one internal ingress CIDR."
+    error_message = "internal_https_enabled requires a non-production runtime, hostname, certificate ARN, and at least one internal ingress CIDR."
   }
 }
 

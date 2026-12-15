@@ -124,7 +124,7 @@ def test_qa_promotes_the_canonical_dev_image_without_owning_account_singletons(t
     assert variables["manage_macie_account"] is False
 
 
-def test_internal_https_is_dev_only_and_requires_its_endpoint_contract(tmp_path: Path) -> None:
+def test_internal_https_is_nonproduction_only_and_requires_its_endpoint_contract(tmp_path: Path) -> None:
     document = _document()
     document["internal_https_enabled"] = True
 
@@ -134,8 +134,10 @@ def test_internal_https_is_dev_only_and_requires_its_endpoint_contract(tmp_path:
     document["hostname"] = "harmonization-dev.datacommons.cancer.gov"
     missing_certificate = _run("validate", _environment(tmp_path, document), "cbiit", "dev")
     document["certificate_arn"] = "arn:aws:acm:us-east-1:211125567571:certificate/0f4a0847-2cb8-4a61-bcdd-a526708fc525"
-    non_dev_document = {**document, "hostname": "harmonization-qa.datacommons.cancer.gov"}
-    non_dev = _run("validate", _environment(tmp_path, non_dev_document), "cbiit", "qa")
+    qa_document = {**document, "hostname": "harmonization-qa.datacommons.cancer.gov"}
+    qa = _run("validate", _environment(tmp_path, qa_document), "cbiit", "qa")
+    prod_document = {**document, "hostname": "harmonize.datacommons.cancer.gov"}
+    prod = _run("validate", _environment(tmp_path, prod_document), "cbiit", "prod")
 
     assert missing_cidr.returncode == 2
     assert "requires at least one ingress_cidr_blocks" in missing_cidr.stderr
@@ -143,8 +145,21 @@ def test_internal_https_is_dev_only_and_requires_its_endpoint_contract(tmp_path:
     assert "requires hostname" in missing_hostname.stderr
     assert missing_certificate.returncode == 2
     assert "requires certificate_arn" in missing_certificate.stderr
-    assert non_dev.returncode == 2
-    assert "restricted to dev" in non_dev.stderr
+    assert qa.returncode == 0, qa.stderr
+    assert prod.returncode == 2
+    assert "restricted to non-production" in prod.stderr
+
+
+def test_checked_in_qa_contract_exposes_the_approved_internal_https_endpoint() -> None:
+    environment = load(ROOT / "environments" / "cbiit" / "qa.json", "cbiit", "qa")
+
+    assert environment.account_id == "211125567571"
+    assert environment.hostname == "harmonization-qa.datacommons.cancer.gov"
+    assert environment.certificate_arn == (
+        "arn:aws:acm:us-east-1:211125567571:certificate/0f4a0847-2cb8-4a61-bcdd-a526708fc525"
+    )
+    assert environment.internal_https_enabled is True
+    assert environment.ingress_cidr_blocks == ("0.0.0.0/0",)
 
 
 def test_cbiit_hostname_and_certificate_must_match_the_environment(tmp_path: Path) -> None:
@@ -170,9 +185,7 @@ def test_cbiit_hostname_and_certificate_must_match_the_environment(tmp_path: Pat
         ("staging", "harmonization-stage.datacommons.cancer.gov"),
     ],
 )
-def test_cbiit_internal_tiers_use_the_approved_hostname_convention(
-    tmp_path: Path, stage: str, hostname: str
-) -> None:
+def test_cbiit_internal_tiers_use_the_approved_hostname_convention(tmp_path: Path, stage: str, hostname: str) -> None:
     document = _document()
     document["hostname"] = hostname
 

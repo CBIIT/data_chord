@@ -126,13 +126,13 @@ variable "private_subnet_ids" {
 }
 
 variable "ingress_cidr_blocks" {
-  description = "Internal CIDR ranges allowed to reach the dev application load balancer. Empty keeps the runtime health-check-only."
+  description = "Internal CIDR ranges allowed to reach the non-production application load balancer. Empty keeps the runtime health-check-only."
   type        = list(string)
   default     = []
 }
 
 variable "internal_https_enabled" {
-  description = "Whether to expose the dev service through its durable internal HTTPS ALB."
+  description = "Whether to expose a non-production service through its durable internal HTTPS ALB."
   type        = bool
   default     = false
 }

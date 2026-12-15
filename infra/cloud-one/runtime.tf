@@ -127,7 +127,7 @@ resource "aws_security_group" "task" {
   dynamic "ingress" {
     for_each = local.internal_https_active ? [1] : []
     content {
-      description     = "DataChord traffic from the internal dev ALB"
+      description     = "DataChord traffic from the internal ALB"
       from_port       = 8000
       to_port         = 8000
       protocol        = "tcp"
