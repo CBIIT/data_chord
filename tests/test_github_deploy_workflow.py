@@ -98,7 +98,8 @@ def test_release_applies_only_the_same_run_reviewed_plan() -> None:
     assert "aws ecs run-task" in workflow
     assert "tasks-stopped" in workflow
     assert "target-in-service" in workflow
-    assert "internal_dev_https_url" in workflow
+    assert "internal_https_url" in workflow
+    assert "internal_target_group_arn" in workflow
 
 
 def test_bootstrap_is_network_independent_and_approval_gated() -> None:

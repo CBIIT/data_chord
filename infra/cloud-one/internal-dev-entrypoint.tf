@@ -2,7 +2,7 @@ resource "aws_security_group" "internal_alb" {
   count = local.internal_https_active ? 1 : 0
 
   name_prefix = "${local.name_prefix}-internal-alb-"
-  description = "Internal HTTPS access to DataChord dev"
+  description = "Internal HTTPS access to DataChord non-production"
   vpc_id      = var.vpc_id
 
   lifecycle {
@@ -12,7 +12,7 @@ resource "aws_security_group" "internal_alb" {
   dynamic "ingress" {
     for_each = var.ingress_cidr_blocks
     content {
-      description = "Redirect approved internal dev clients to HTTPS"
+      description = "Redirect approved internal clients to HTTPS"
       from_port   = 80
       to_port     = 80
       protocol    = "tcp"
@@ -23,7 +23,7 @@ resource "aws_security_group" "internal_alb" {
   dynamic "ingress" {
     for_each = var.ingress_cidr_blocks
     content {
-      description = "HTTPS from approved internal dev clients"
+      description = "HTTPS from approved internal clients"
       from_port   = 443
       to_port     = 443
       protocol    = "tcp"
@@ -43,7 +43,7 @@ resource "aws_security_group" "internal_alb" {
 }
 
 resource "aws_lb" "internal_dev" {
-  # checkov:skip=CKV_AWS_150:reason=The no-user internal dev endpoint remains intentionally replaceable until promotion beyond development;ref=CHECKOV_EXCEPTIONS.md;owner=DataChord Engineering;review=2027-02-28
+  # checkov:skip=CKV_AWS_150:reason=Pre-authentication internal non-production endpoints remain intentionally replaceable while environment promotion is validated;ref=CHECKOV_EXCEPTIONS.md;owner=DataChord Engineering;review=2027-02-28
   # checkov:skip=CKV_AWS_91:reason=The approved centralized ALB access-log bucket and retention policy are not yet available;ref=CHECKOV_EXCEPTIONS.md;owner=DataChord Engineering;review=2027-02-28
   count = local.internal_https_active ? 1 : 0
 

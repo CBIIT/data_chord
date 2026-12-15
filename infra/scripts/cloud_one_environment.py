@@ -169,8 +169,8 @@ def _validate_internal_https(environment: Environment) -> None:
         certificate_id = environment.certificate_arn.removeprefix(prefix)
         if not environment.certificate_arn.startswith(prefix) or not _CERTIFICATE_ID.fullmatch(certificate_id):
             raise ConfigurationError("certificate_arn must be an ACM certificate in account_id and region")
-    if environment.internal_https_enabled and environment.stage != "dev":
-        raise ConfigurationError("internal_https_enabled is restricted to dev")
+    if environment.internal_https_enabled and environment.stage == "prod":
+        raise ConfigurationError("internal_https_enabled is restricted to non-production environments")
     if environment.internal_https_enabled and not environment.ingress_cidr_blocks:
         raise ConfigurationError("internal HTTPS requires at least one ingress_cidr_blocks entry")
     if environment.internal_https_enabled and environment.hostname is None:
@@ -220,7 +220,7 @@ def require_aws_subnets(environment: Environment, document: object) -> None:
     if any(item.get("State") != "available" for item in subnets):
         raise ConfigurationError("every subnet must be available")
     if any(item.get("MapPublicIpOnLaunch") is not False for item in subnets):
-        raise ConfigurationError("the internal dev runtime requires private subnets")
+        raise ConfigurationError("the internal runtime requires private subnets")
     zones = {item.get("AvailabilityZone") for item in subnets}
     if None in zones or len(zones) < 2:
         raise ConfigurationError("private subnets must span at least two Availability Zones")

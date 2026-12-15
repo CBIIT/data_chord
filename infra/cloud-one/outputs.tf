@@ -23,12 +23,22 @@ output "runtime_enabled" {
 }
 
 output "internal_dev_https_url" {
-  description = "Stable internal HTTPS URL for DataChord dev. Reachable only through approved private network paths."
+  description = "Deprecated compatibility output for the stable internal HTTPS URL."
   value       = local.internal_https_active ? "https://${var.hostname}" : null
 }
 
 output "internal_dev_target_group_arn" {
   value = local.internal_https_active ? aws_lb_target_group.internal_dev[0].arn : null
+}
+
+output "internal_https_url" {
+  description = "Stable internal HTTPS URL for the deployed non-production environment."
+  value       = local.internal_https_active ? "https://${var.hostname}" : null
+}
+
+output "internal_target_group_arn" {
+  description = "Target group for the deployed non-production internal HTTPS endpoint."
+  value       = local.internal_https_active ? aws_lb_target_group.internal_dev[0].arn : null
 }
 
 output "runtime_environment" {
