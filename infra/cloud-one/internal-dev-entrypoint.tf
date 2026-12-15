@@ -54,6 +54,13 @@ resource "aws_lb" "internal_dev" {
   subnets                    = var.private_subnet_ids
   drop_invalid_header_fields = true
 
+  lifecycle {
+    # Cloud One enabled access logging outside this stack before supplying the
+    # approved centralized bucket contract. Preserve that operational control
+    # until its destination and retention policy can be managed here.
+    ignore_changes = [access_logs]
+  }
+
   tags = local.common_tags
 }
 
