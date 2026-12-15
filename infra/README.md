@@ -140,6 +140,12 @@ that reaches S3; it does not prevent an upload or replace application-level
 data validation. Account-level alert routing remains an external security
 operations decision.
 
+See [Amazon Macie finding response](../docs/operations/macie-response.md) for
+the operational review and escalation procedure. Active Cloud One runtimes also
+create CloudWatch alarms for task loss and sustained CPU or memory pressure.
+These alarms are visible in CloudWatch; routing them to a shared notification
+destination remains a separate environment decision.
+
 ## Mutation safety
 
 The `plan` command validates the source commit, environment, AWS identity,
